@@ -3,7 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://api.protectorium.com';
+const API_BASE_URL = 'http://api.protectorium.com';
 
 export async function GET(
   request: NextRequest,

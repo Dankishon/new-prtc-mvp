@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+	output: 'standalone',
 	webpack: (config, { webpack }) => {
 		// Add externals for optional dependencies
 		const originalExternals = config.externals || []
@@ -44,9 +45,7 @@ const nextConfig: NextConfig = {
 		return config
 	},
 	// Explicitly use webpack instead of Turbopack
-	turbopack: {},
-	// Enable standalone output for Docker
-	output: 'standalone'
+	turbopack: {}
 };
 
 export default nextConfig;

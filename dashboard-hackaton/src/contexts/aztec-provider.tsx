@@ -38,14 +38,41 @@ export function AztecProvider({ children }: AztecProviderProps): React.JSX.Eleme
   const [isConnecting, setIsConnecting] = useState(false);
   const [wallet, setWallet] = useState<Wallet | null>(null);
 
+  // Check if wallet is available before initializing
+  const isWalletAvailable = React.useCallback(() => {
+    if (globalThis.window === undefined) {
+      return false;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const windowAny = globalThis.window as any;
+    return windowAny.azguard !== undefined || windowAny.aztec !== undefined;
+  }, []);
+
   // Initialize and check connection
+  // In production, only initialize when wallet is explicitly available to avoid errors
   useEffect(() => {
     const initializeWallet = async () => {
+      // Only try to initialize if wallet is available
+      if (!isWalletAvailable()) {
+        return;
+      }
+
+      // In production, add a small delay to ensure wallet is fully loaded
+      // This helps avoid race conditions with WalletConnect initialization
+      if (process.env.NODE_ENV === 'production') {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        
+        // Double-check wallet is still available after delay
+        if (!isWalletAvailable()) {
+          return;
+        }
+      }
+
       try {
         // Try to connect automatically if session already exists
         const aztecWallet = await AztecWallet.connect(
           aztecConfig.metadata,
-          'devnet' // can be made configurable
+          aztecConfig.defaultChain
         );
         
         if (aztecWallet.connected) {
@@ -78,12 +105,21 @@ export function AztecProvider({ children }: AztecProviderProps): React.JSX.Eleme
         
       } catch (error) {
         // Wallet not installed or not connected - this is normal
-        console.debug('Azguard Wallet not available:', error);
+        // Silently handle initialization errors to prevent console noise in production
+        // These errors are expected when wallet is not installed
+        // In production, completely suppress these errors as they're expected
+        if (process.env.NODE_ENV === 'development') {
+          console.debug('Azguard Wallet not available:', error);
+        }
+        // Don't throw or log errors in production to avoid console noise
       }
     };
 
-    initializeWallet();
-  }, []);
+    // Suppress unhandled promise rejections from WalletConnect in production
+    initializeWallet().catch(() => {
+      // Silently ignore - wallet initialization errors are expected
+    });
+  }, [isWalletAvailable]);
 
   const updateAccounts = async (aztecWallet: Wallet) => {
     try {
@@ -103,12 +139,17 @@ export function AztecProvider({ children }: AztecProviderProps): React.JSX.Eleme
   };
 
   const connect = useCallback(async () => {
+    // Check if wallet is available before attempting to connect
+    if (!isWalletAvailable()) {
+      throw new Error('Azguard Wallet not found. Please install the Azguard Wallet extension.');
+    }
+
     setIsConnecting(true);
     try {
       // Connect to Azguard Wallet using the official package
       const aztecWallet = await AztecWallet.connect(
         aztecConfig.metadata,
-        'devnet' // can be made configurable
+        aztecConfig.defaultChain
       );
       
       setWallet(aztecWallet);
@@ -133,18 +174,24 @@ export function AztecProvider({ children }: AztecProviderProps): React.JSX.Eleme
       
     } catch (error_) {
       const error = error_ instanceof Error ? error_ : new Error(String(error_));
-      console.error('Error connecting to Azguard Wallet:', error);
-      if (error.message?.includes('user rejected') || error.message?.includes('User rejected')) {
+      const errorMessage = error.message || String(error_);
+      
+      // Only log errors in development to reduce console noise in production
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Error connecting to Azguard Wallet:', error);
+      }
+      
+      if (errorMessage.includes('user rejected') || errorMessage.includes('User rejected')) {
         throw new Error('User rejected the connection request.');
       }
-      if (error.message?.includes('not found') || error.message?.includes('not installed')) {
+      if (errorMessage.includes('not found') || errorMessage.includes('not installed') || errorMessage.includes('Initialization failed')) {
         throw new Error('Azguard Wallet not found. Please install the Azguard Wallet extension.');
       }
       throw error;
     } finally {
       setIsConnecting(false);
     }
-  }, []);
+  }, [isWalletAvailable]);
 
   const disconnect = useCallback(async () => {
     try {
@@ -156,26 +203,36 @@ export function AztecProvider({ children }: AztecProviderProps): React.JSX.Eleme
       setIsConnected(false);
       setWallet(null);
     } catch (error) {
-      console.error('Error disconnecting from Azguard Wallet:', error);
+      // Only log errors in development to reduce console noise in production
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Error disconnecting from Azguard Wallet:', error);
+      }
     }
   }, [wallet]);
 
   const switchChain = useCallback(async (chainId: string) => {
     // Aztec Wallet uses a different mechanism for network switching
     // Can reconnect with a new chain ID
-    if (wallet) {
-      await wallet.disconnect();
-      const aztecWallet = await AztecWallet.connect(
-        aztecConfig.metadata,
-        chainId as 'devnet' | 'sandbox' | `aztec:${number}`
-      );
-      setWallet(aztecWallet);
-      setIsConnected(aztecWallet.connected);
-      if (aztecWallet.connected) {
-        await updateAccounts(aztecWallet);
+    if (wallet && isWalletAvailable()) {
+      try {
+        await wallet.disconnect();
+        const aztecWallet = await AztecWallet.connect(
+          aztecConfig.metadata,
+          chainId as 'devnet' | 'sandbox' | `aztec:${number}`
+        );
+        setWallet(aztecWallet);
+        setIsConnected(aztecWallet.connected);
+        if (aztecWallet.connected) {
+          await updateAccounts(aztecWallet);
+        }
+      } catch (error) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('Error switching chain:', error);
+        }
+        throw error;
       }
     }
-  }, [wallet]);
+  }, [wallet, isWalletAvailable]);
 
   const value: AztecProviderContextType = {
     account,

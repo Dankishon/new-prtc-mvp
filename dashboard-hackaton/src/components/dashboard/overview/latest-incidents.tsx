@@ -124,7 +124,7 @@ export function LatestIncidents({ incidents = [], companyName, companyId, title:
                   </TableCell>
                   <TableCell align="center">
                     <Button
-                      color='primary'
+                    color='primary'
                       size="small"
                       variant="contained"
                       onClick={() => handleReviewIncident(incident.incident_id)}

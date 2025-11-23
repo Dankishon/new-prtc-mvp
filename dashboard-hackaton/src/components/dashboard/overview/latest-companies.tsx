@@ -72,35 +72,35 @@ export function LatestCompanies({
                   },
                 }}
               >
-                <ListItemAvatar>
+            <ListItemAvatar>
                   {company.image ? (
                     <Box component="img" src={company.image} sx={{ borderRadius: 1, height: '48px', width: '48px' }} />
-                  ) : (
-                    <Box
-                      sx={{
-                        borderRadius: 1,
-                        backgroundColor: 'var(--mui-palette-neutral-200)',
-                        height: '48px',
-                        width: '48px',
-                      }}
-                    />
-                  )}
-                </ListItemAvatar>
-                <ListItemText
+              ) : (
+                <Box
+                  sx={{
+                    borderRadius: 1,
+                    backgroundColor: 'var(--mui-palette-neutral-200)',
+                    height: '48px',
+                    width: '48px',
+                  }}
+                />
+              )}
+            </ListItemAvatar>
+            <ListItemText
                   primary={company.name}
-                  primaryTypographyProps={{ variant: 'subtitle1' }}
+              primaryTypographyProps={{ variant: 'subtitle1' }}
                   secondary={
                     <>
                       {verifiedIncidentsCount[company.id] || 0} incidents
                     </>
                   }
-                  secondaryTypographyProps={{ variant: 'body2' }}
-                />
+              secondaryTypographyProps={{ variant: 'body2' }}
+            />
                 {isSelected && (
-                  <CaretRight weight="bold" />
+              <CaretRight weight="bold" />
                 )}
               </ListItemButton>
-            </ListItem>
+          </ListItem>
           );
         })}
       </List>
